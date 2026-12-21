@@ -1,0 +1,20 @@
+{
+    "parameters": ["pm25"],
+    "locations": [
+        {
+            "location_id": 225641,
+            "name": "Din Dang",
+            "province": "Bangkok"
+        },
+        {
+            "location_id": 225647,
+            "name": "Phra Nakhon",
+            "province": "Bangkok"
+        },
+        {
+            "location_id": 225568,
+            "name": "Bang Khen",
+            "province": "Bangkok"
+        }
+    ]
+}
