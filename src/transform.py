@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from datetime import date
 
 def transform_measurements(file_path):
     file_path = Path(file_path)
@@ -29,16 +30,21 @@ def transform_measurements(file_path):
 
     return pd.DataFrame(rows)
     
-def transform_all_measurements(base_path):
+def transform_all_measurements(base_path, start_date, end_date):
     base_path = Path(base_path)
     dataframes = []
     
     for file_path in base_path.glob("*/*.json"):
+        file_date = date.fromisoformat(file_path.stem)
+        
+        if not start_date <= file_date < end_date:
+            continue
+        
         df = transform_measurements(file_path)
         dataframes.append(df)
         
     if not dataframes:
-        raise ValueError(f"No measurement file found in {base_path}")
+        raise ValueError(f"No measurement file found between {start_date} and {end_date}")
     
     return pd.concat(dataframes, ignore_index=True)
 
@@ -122,10 +128,6 @@ def transform_locations(base_path):
 
     return pd.DataFrame(stations), pd.DataFrame(sensors)
 
-stations_df, sensors_df = transform_locations(
-    "data/raw/openaq/locations"
-)
-
 def validate_relationships(stations_df, sensors_df, measurements_df):
     report = {
         "unmatched_stations": (
@@ -138,44 +140,3 @@ def validate_relationships(stations_df, sensors_df, measurements_df):
     }
 
     return report
-
-if __name__ == "__main__":
-    # Transform measurements
-    measurements_df = transform_all_measurements(
-        "data/raw/openaq/measurements"
-    )
-
-    measurements_df = convert_data_types(measurements_df)
-
-    # Transform station and sensor metadata
-    stations_df, sensors_df = transform_locations(
-        "data/raw/openaq/locations"
-    )
-
-    # Validate measurements
-    measurement_report = validate_measurements(measurements_df)
-
-    # Validate referential integrity
-    relationship_report = validate_relationships(
-        stations_df,
-        sensors_df,
-        measurements_df
-    )
-
-    # Combine validation reports
-    report = {**measurement_report, **relationship_report}
-
-    print("\nData Quality Report")
-    for check, count in report.items():
-        print(f"{check}: {count}")
-
-    print("\nStations")
-    print(stations_df.to_string(index=False))
-
-    print("\nSensors")
-    print(sensors_df.to_string(index=False))
-
-    print("\nDataFrame Shapes")
-    print("Stations:", stations_df.shape)
-    print("Sensors:", sensors_df.shape)
-    print("Measurements:", measurements_df.shape)

@@ -2,6 +2,7 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from datetime import date
 
 from extract import load_locations, backfill_all_locations
 
@@ -44,7 +45,7 @@ def run_pipeline(start_date, end_date):
     # Transform
     logging.info("Starting transformation")
     stations_df, sensors_df = transform_locations("data/raw/openaq/locations")
-    measurements_df = transform_all_measurements("data/raw/openaq/measurements")
+    measurements_df = transform_all_measurements("data/raw/openaq/measurements", start_date, end_date)
 
     measurements_df = convert_data_types(measurements_df)
 
