@@ -1,7 +1,8 @@
 import os
 import json
+import logging
 from pathlib import Path
-from datetime import date, timedelta
+from datetime import timedelta
 
 import requests
 from dotenv import load_dotenv
@@ -17,6 +18,9 @@ HEADERS = {
 }
 
 def fetch_data(endpoint, params=None):
+    if not API_KEY:
+        raise ValueError("OPENAQ_API_KEY is missing")
+    
     res = requests.get(
         f"{BASE_URL}/{endpoint}",
         headers=HEADERS,
@@ -74,24 +78,25 @@ def backfill_measurements(sensor_id, start_date, end_date):
         file_path = Path(f"data/raw/openaq/measurements/{sensor_id}/{current_date}.json")
         
         if file_path.exists():
-            print(f"Sensor {sensor_id} for {current_date} exists")
+            logging.info("Skipping existing file for sensor %s on %s", sensor_id, current_date)
             current_date = next_date
             continue
         
         try:
-            print(f"Extracting sensor {sensor_id} for date {current_date}")
+            logging.info("Extracting sensor %s for date %s", sensor_id, current_date)
             data = get_measurements(sensor_id, date_from, date_to)
 
             if data["meta"]["found"] > len(data["results"]):
-                print(f"Incomplete extraction for {current_date}")
+                raise ValueError(f"Incomplete extraction for sensor {sensor_id} on {current_date}")
             elif not data["results"]:
-                print(f"No measurements for {current_date}")
+                logging.warning("No measurements for sensor %s on %s", sensor_id, current_date)
             else:
                 save_raw_data(data, file_path)
-                print(f"Saved {len(data['results'])} records")
+                logging.info("Saved %d records for sensor %s on %s", len(data["results"]), sensor_id, current_date)
             
-        except requests.exceptions.RequestException as e:
-            print(f"Failed to extract {current_date}: {e}")
+        except requests.exceptions.RequestException:
+            logging.error("Failed to extract sensor %s for %s", sensor_id, current_date)
+            raise
             
         current_date = next_date
     
@@ -104,30 +109,15 @@ def backfill_all_locations(locations, start_date, end_date):
     for location in locations:
         location_id = location["location_id"]
 
-        try:
-            location_data = get_location(location_id)
+        location_data = get_location(location_id)
 
-            sensor_ids = get_sensor_ids(location_data, "pm25")
+        sensor_ids = get_sensor_ids(location_data, "pm25")
 
-            file_path = f"data/raw/openaq/locations/{location_id}.json"
-            save_raw_data(location_data, file_path)
+        file_path = f"data/raw/openaq/locations/{location_id}.json"
+        save_raw_data(location_data, file_path)
+        
+        logging.info("Processing %s: %s", location["name"], sensor_ids)
 
-            print(f"Processing {location['name']}: {sensor_ids}")
-
-            for sensor_id in sensor_ids:
-                backfill_measurements(sensor_id, start_date, end_date)
-
-        except requests.exceptions.RequestException as e:
-            print(f"Failed to retrieve location {location_id}: {e}")
-
-
-if __name__ == "__main__":
-    locations = load_locations("config/locations.json")
-
-    backfill_all_locations(
-        locations,
-        date(2026, 12, 15),
-        date(2026, 12, 22)
-    )
-            
+        for sensor_id in sensor_ids:
+            backfill_measurements(sensor_id, start_date, end_date)
     

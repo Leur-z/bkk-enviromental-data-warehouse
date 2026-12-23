@@ -1,3 +1,4 @@
+import logging
 import os
 
 import pandas as pd
@@ -57,7 +58,7 @@ def load_stations(cur, stations_df):
     )
 
     cur.executemany(query, records)
-    print(f"Processed {len(records)} stations")
+    logging.info("Processed %d stations", len(records))
 
 
 def load_sensors(cur, sensors_df):
@@ -89,7 +90,7 @@ def load_sensors(cur, sensors_df):
     )
     
     cur.executemany(query, records)
-    print(f"Processed {len(records)} sensors")
+    logging.info("Processed %d sensors", len(records))
  
         
 def load_measurements(cur, measurements_df):
@@ -138,54 +139,4 @@ def load_measurements(cur, measurements_df):
 
     cur.executemany(query, records)
 
-    print(f"Processed {len(records)} measurements")  
-        
-if __name__ == "__main__":
-    from transform import (
-        transform_locations,
-        transform_all_measurements,
-        convert_data_types,
-        validate_measurements,
-        validate_relationships
-    )
-
-    # Transform data
-    stations_df, sensors_df = transform_locations("data/raw/openaq/locations")
-
-    measurements_df = transform_all_measurements("data/raw/openaq/measurements")
-
-    measurements_df = convert_data_types(measurements_df)
-
-    # Validate data
-    measurement_report = validate_measurements(measurements_df)
-
-    relationship_report = validate_relationships(
-        stations_df,
-        sensors_df,
-        measurements_df
-    )
-
-    report = {**measurement_report, **relationship_report}
-
-    for check, count in report.items():
-        print(f"{check}: {count}")
-
-    # Stop loading if validation fails
-    errors = {
-        key: value
-        for key, value in report.items()
-        if key not in ("total_records", "flagged_records")
-        and value > 0
-    }
-
-    if errors:
-        raise ValueError(f"Data validation failed: {errors}")
-
-    # Load data within a single transaction
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            load_stations(cur, stations_df)
-            load_sensors(cur, sensors_df)
-            load_measurements(cur, measurements_df)
-
-    print("Database transaction committed successfully.")
+    logging.info("Processed %d measurements", len(records))  
