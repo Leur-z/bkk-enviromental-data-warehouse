@@ -30,18 +30,21 @@ def transform_measurements(file_path):
 
     return pd.DataFrame(rows)
     
-def transform_all_measurements(base_path, start_date, end_date):
+def transform_all_measurements(base_path, start_date, end_date, sensor_ids):
     base_path = Path(base_path)
     dataframes = []
     
-    for file_path in base_path.glob("*/*.json"):
-        file_date = date.fromisoformat(file_path.stem)
-        
-        if not start_date <= file_date < end_date:
-            continue
-        
-        df = transform_measurements(file_path)
-        dataframes.append(df)
+    for sensor_id in sensor_ids:
+        sensor_path = base_path / str(sensor_id)
+
+        for file_path in sensor_path.glob("*.json"):
+            file_date = date.fromisoformat(file_path.stem)
+            
+            if not start_date <= file_date < end_date:
+                continue
+            
+            df = transform_measurements(file_path)
+            dataframes.append(df)
         
     if not dataframes:
         raise ValueError(f"No measurement file found between {start_date} and {end_date}")
@@ -87,13 +90,14 @@ def validate_measurements(df):
 
     return report
 
-def transform_locations(base_path):
+def transform_locations(base_path, location_ids):
     base_path = Path(base_path)
 
     stations = []
     sensors = []
 
-    for file_path in base_path.glob("*.json"):
+    for location_id in location_ids:
+        file_path = base_path / f"{location_id}.json"
         with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 

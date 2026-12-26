@@ -44,9 +44,17 @@ def run_pipeline(start_date, end_date):
 
     # Transform
     logging.info("Starting transformation")
-    stations_df, sensors_df = transform_locations("data/raw/openaq/locations")
-    measurements_df = transform_all_measurements("data/raw/openaq/measurements", start_date, end_date)
+    location_ids = {
+        location["location_id"] for location in locations
+    }
+    stations_df, sensors_df = transform_locations("data/raw/openaq/locations", location_ids)
+    
+    if sensors_df.empty:
+        raise ValueError("No PM2.5 sensors found for the configured stations")
 
+    sensor_ids = set(sensors_df["sensor_id"])
+    
+    measurements_df = transform_all_measurements("data/raw/openaq/measurements", start_date, end_date, sensor_ids)
     measurements_df = convert_data_types(measurements_df)
 
     logging.info("Stations: %d", len(stations_df))
