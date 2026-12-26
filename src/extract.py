@@ -64,8 +64,43 @@ def save_raw_data(data, file_path):
     file_path = Path(file_path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
     
-    with open(file_path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=4, ensure_ascii=False)
+    temp_path = file_path.with_suffix(".tmp")
+
+    try:
+        with open(temp_path, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
+
+        temp_path.replace(file_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+def is_valid_cache(file_path):
+    if not file_path.is_file():
+        return False
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        if not isinstance(data, dict):
+            return False
+
+        results = data.get("results")
+        meta = data.get("meta")
+
+        if not isinstance(results, list) or not results:
+            return False
+
+        if not isinstance(meta, dict):
+            return False
+
+        if meta.get("found") != len(results):
+            return False
+
+        return True
+
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError):
+        return False
 
 def backfill_measurements(sensor_id, start_date, end_date):
     current_date = start_date
@@ -77,11 +112,18 @@ def backfill_measurements(sensor_id, start_date, end_date):
         
         file_path = Path(f"data/raw/openaq/measurements/{sensor_id}/{current_date}.json")
         
-        if file_path.exists():
+        if is_valid_cache(file_path):
             logging.info("Skipping existing file for sensor %s on %s", sensor_id, current_date)
             current_date = next_date
             continue
         
+        if file_path.exists():
+            logging.warning(
+                "Invalid cache for sensor %s on %s. Fetching again.", sensor_id, current_date
+            )
+
+            file_path.replace(file_path.with_suffix(".invalid"))
+
         try:
             logging.info("Extracting sensor %s for date %s", sensor_id, current_date)
             data = get_measurements(sensor_id, date_from, date_to)

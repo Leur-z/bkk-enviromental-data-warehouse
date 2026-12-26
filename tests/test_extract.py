@@ -1,5 +1,5 @@
 import json
-from src.extract import get_sensor_ids
+from src.extract import get_sensor_ids, is_valid_cache
 from src.extract import get_sensor_ids, save_raw_data
 
 def test_get_sensor_ids():
@@ -60,3 +60,14 @@ def test_save_raw_data(tmp_path):
     with open(file_path, "r", encoding="utf-8") as f:
         result = json.load(f)
     assert result == data
+    
+def test_valid_cache(tmp_path):
+    data = {
+        "meta": {"found": 1},
+        "results": [{"value": 25.5}]
+    }
+
+    file_path = tmp_path / "test.json"
+    save_raw_data(data, file_path)
+
+    assert is_valid_cache(file_path) is True
